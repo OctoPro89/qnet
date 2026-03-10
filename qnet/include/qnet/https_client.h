@@ -34,14 +34,16 @@ typedef struct {
 
     b8   connected;
     b8   follow_redirects;
+    b8   has_resources;
 } qnet_https_client;
 
 QNETAPI b8 qnet_https_client_init(qnet_https_client* c, const char* host, u16 port, b8 follow_redirects);
 QNETAPI void qnet_https_client_close(qnet_https_client* c);
+QNETAPI b8 qnet_https_client_reconnect(qnet_https_client* c);
 
 QNETAPI void qnet_https_client_set_header(qnet_https_client* c, const char* key, const char* value);
 QNETAPI void qnet_https_client_set_auth_header(qnet_https_client* c, const char* scheme, const char* parameter);
-QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_http_response* resp);
+QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_http_response* resp, b8 auto_reconnect_on_close);
 
 QNETAPI void qnet_http_response_init(qnet_http_response* resp);
 QNETAPI void qnet_http_response_free(qnet_http_response* resp);

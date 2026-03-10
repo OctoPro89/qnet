@@ -258,6 +258,7 @@ QNETAPI b8 qnet_https_client_init(qnet_https_client* c, const char* host, u16 po
     );
 
     c->connected = true;
+    c->has_resources = true;
     return true;
 }
 
@@ -294,7 +295,13 @@ QNETAPI void qnet_https_client_set_auth_header(qnet_https_client* c, const char*
 
 QNETAPI void qnet_http_buffer_free(qnet_http_buffer* b);
 
-QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_http_response* resp) {
+QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_http_response* resp, b8 auto_reconnect_on_close) {
+    if (!c->connected) {
+        if (!auto_reconnect_on_close || !qnet_https_client_reconnect(c)) {
+            return false;
+        }
+    }
+
     int redirect_count = 0;
     char current_path[1024];
     strncpy(current_path, path, sizeof(current_path) - 1);
@@ -337,6 +344,11 @@ QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_ht
         parse_status_and_headers(resp, buf.data, buf.length, &header_end);
         read_body(&c->tls, resp, buf.data + header_end, buf.length - header_end);
 
+        const char* conn = qnet_http_response_get_header(resp, "Connection");
+        if (conn && _stricmp(conn, "close") == 0) {
+            c->connected = false;
+        }
+
         // handle redirect
         const char* loc = qnet_http_response_get_header(resp, "Location");
         if ((resp->status_code / 100) == 3 && loc && c->follow_redirects) {
@@ -356,10 +368,41 @@ QNETAPI b8 qnet_https_client_get(qnet_https_client* c, const char* path, qnet_ht
 }
 
 QNETAPI void qnet_https_client_close(qnet_https_client* c) {
-    if (c->connected) {
+    if (c->has_resources) {
         qnet_tls_close(&c->tls);
         c->connected = false;
+        c->has_resources = false;
     }
+}
+
+QNETAPI b8 qnet_https_client_reconnect(qnet_https_client* c) {
+    qnet_https_client_close(c);
+
+    /* Resolve */
+    qnet_ip_endpoint ep = qnet_ip_endpoint_create(c->host, c->port);
+
+    qnet_socket sock = qnet_socket_create(
+        ep.ip_ver,
+        qnet_socket_io_type_send_recv,
+        qnet_socket_type_tcp
+    );
+
+    if (!qnet_socket_connect(sock, &ep)) {
+        return false;
+    }
+
+    if (!qnet_tls_init(&c->tls, sock, c->host, (i32)strlen(c->host))) {
+        return false;
+    }
+
+    if (!qnet_tls_handshake(&c->tls)) {
+        return false;
+    }
+
+    c->connected = true;
+    c->has_resources = true;
+
+    return true;
 }
 
 QNETAPI void qnet_http_buffer_free(qnet_http_buffer* b) {

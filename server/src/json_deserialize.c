@@ -68,6 +68,27 @@ typedef struct {
     size_t        data_count;
 } get_my_list_response;
 
+typedef struct {
+    b8 success_present;
+    b8 success;
+
+    b8 error_present;
+    char error[128];
+
+    b8 detail_present;
+    char detail[256];
+
+    b8 data_present;
+    char data[1024];
+} request_dl_response;
+
+static const qjson_field request_dl_fields[] = {
+    QJSON_FIELD_NULLABLE_BOOL(success, request_dl_response),
+    QJSON_FIELD_NULLABLE_STRING(error, request_dl_response, 128),
+    QJSON_FIELD_NULLABLE_STRING(detail, request_dl_response, 256),
+    QJSON_FIELD_NULLABLE_STRING(data, request_dl_response, 1024),
+};
+
 static const qjson_field file_item_fields[] = {
     { "id", QJSON_TYPE_I32, 0,
       offsetof(file_item, id), 0,
@@ -221,25 +242,26 @@ static const qjson_field get_my_list_response_fields[] = {
       offsetof(get_my_list_response, detail_present),
       NULL, 0, 0, 256, 0, 0, 0, 0 },
 
-{
-    "data",
-    QJSON_TYPE_ARRAY,
-    0,
-    offsetof(get_my_list_response, data),
-    0,
-    torrent_item_fields,
-    sizeof(torrent_item_fields) / sizeof(torrent_item_fields[0]),
-    sizeof(torrent_item),
-    0,
-    QJSON_TYPE_STRUCT,
-    sizeof(torrent_item),   // array_elem_size
-    1024,                    // array_max_count
-    offsetof(get_my_list_response, data_count)
-}
+//{
+//    "data",
+//    QJSON_TYPE_ARRAY,
+//    0,
+//    offsetof(get_my_list_response, data),
+//    0,
+//    torrent_item_fields,
+//    sizeof(torrent_item_fields) / sizeof(torrent_item_fields[0]),
+//    sizeof(torrent_item),
+//    0,
+//    QJSON_TYPE_STRUCT,
+//    sizeof(torrent_item),   // array_elem_size
+//    1024,                    // array_max_count
+//    offsetof(get_my_list_response, data_count)
+//}
+    QJSON_FIELD_STRUCT_ARRAY(data, 0, get_my_list_response, torrent_item, torrent_item_fields, 1024, data_count)
 };
 
 get_my_list_response* get_my_list(qnet_https_client* client, qnet_http_response* resp) {
-    if (qnet_https_client_get(client, "/v1/api/torrents/mylist?offset=0&limit=1000&bypass_cache=false", resp)) {
+    if (qnet_https_client_get(client, "/v1/api/torrents/mylist?offset=0&limit=1000&bypass_cache=false", resp, true)) {
         char* json_string = resp->body.data;
         json_string[resp->body.length] = '\0';
 
@@ -255,7 +277,7 @@ get_my_list_response* get_my_list(qnet_https_client* client, qnet_http_response*
 }
 
 void get_my_list_cleanup(get_my_list_response* tresp, qnet_http_response* resp) {
-    if (!tresp) return;
+    if (!tresp) goto end;
 
     printf("data_count = %zu\n", tresp->data_count);
     for (size_t i = 0; i < tresp->data_count; i++) {
@@ -263,8 +285,37 @@ void get_my_list_cleanup(get_my_list_response* tresp, qnet_http_response* resp) 
         if (t->files) free(t->files);
     }
 
-    free(tresp->data);
+    if (tresp->data) free(tresp->data);
     free(tresp);
+
+end:
+    if (resp) {
+        qnet_http_response_free(resp);
+    }
+}
+
+request_dl_response* request_dl_link(qnet_https_client* client, qnet_http_response* resp, i32 torrent_id, i32 file_id) {
+    char path[1024];
+    snprintf(path, 1024, "/v1/api/torrents/requestdl?token=APIKEY&torrent_id=%d&file_id=%d&zip_link=false&torrent_file=false&user_ip=&redirect=false", torrent_id, file_id);
+    if (qnet_https_client_get(client, path, resp, true)) {
+        char* json_string = resp->body.data;
+        json_string[resp->body.length] = '\0';
+
+        request_dl_response* tresp = calloc(1, sizeof(request_dl_response));
+
+        qjson_error err = { 0 };
+        qjson_result res = qjson_deserialize(tresp, request_dl_fields, _countof(request_dl_fields), json_string, &err);
+
+        return tresp;
+    }
+
+    return NULL;
+}
+
+void request_dl_link_cleanup(request_dl_response* tresp, qnet_http_response* resp) {
+    if (tresp) {
+        free(tresp);
+    }
 
     if (resp) {
         qnet_http_response_free(resp);
@@ -275,7 +326,6 @@ int main() {
     qnet_initialize();
 
     qnet_https_client client;
-    qnet_http_response resp = { 0 };
 
     if (!qnet_https_client_init(&client, "api.torbox.app", 443, true)) {
         printf("HTTPS init failed\n");
@@ -284,11 +334,28 @@ int main() {
 
     qnet_https_client_set_auth_header(&client, "Bearer", "APIKEY");
 
-    get_my_list_response* mylist = get_my_list(&client, &resp);
+    get_my_list_response* mylist = NULL;
+    i32 id = -1;
+    i32 file_id = -1;
+
+    qnet_http_response resp = { 0 };
+    mylist = get_my_list(&client, &resp);
+
+    id = mylist->data[1].id;
+    file_id = mylist->data[1].files[0].id;
 
     get_my_list_cleanup(mylist, &resp);
 
+    request_dl_response* dl = NULL;
+    {
+        qnet_http_response resp = { 0 };
+        dl = request_dl_link(&client, &resp, id, file_id);
+        printf("%s\n", dl->data);
+        request_dl_link_cleanup(dl, &resp);
+    }
+
     qnet_https_client_close(&client);
+
     qnet_shutdown();
 
     _CrtDumpMemoryLeaks();

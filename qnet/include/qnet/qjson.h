@@ -63,3 +63,54 @@ QNETAPI qjson_result qjson_deserialize(
     const char* json,
     qjson_error* err /* nullable */
 );
+
+#define QJSON_FIELD_NULLABLE_BOOL(json_name, parent_struct) \
+{ \
+    #json_name, \
+    QJSON_TYPE_BOOL, \
+    QJSON_F_NULLABLE, \
+    offsetof(parent_struct, json_name), \
+    offsetof(parent_struct, json_name##_present), \
+    NULL, \
+    0, \
+    0, \
+    0, \
+    0, \
+    0, \
+    0, \
+    0 \
+}
+
+#define QJSON_FIELD_NULLABLE_STRING(json_name, parent_struct, max_length) \
+{ \
+    #json_name, \
+    QJSON_TYPE_STRING, \
+    QJSON_F_NULLABLE, \
+    offsetof(parent_struct, json_name), \
+    offsetof(parent_struct, json_name##_present), \
+    NULL, \
+    0, \
+    0, \
+    max_length, \
+    0, \
+    0, \
+    0, \
+    0 \
+}
+
+#define QJSON_FIELD_STRUCT_ARRAY(json_name, flags, parent_struct, struct_type, struct_subfields, max_count, max_count_name) \
+{ \
+    #json_name, \
+    QJSON_TYPE_ARRAY, \
+    0, \
+    offsetof(parent_struct, json_name), \
+    0, \
+    struct_subfields, \
+    _countof(struct_subfields), \
+    sizeof(struct_type), \
+    0, \
+    QJSON_TYPE_STRUCT, \
+    sizeof(struct_type), \
+    max_count, \
+    offsetof(parent_struct, max_count_name) \
+}
