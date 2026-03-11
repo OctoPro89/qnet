@@ -131,6 +131,7 @@
     <ClInclude Include="include\qnet\endpoint.h" />
     <ClInclude Include="include\qnet\error.h" />
     <ClInclude Include="include\qnet\https_client.h" />
+    <ClInclude Include="include\qnet\http_server.h" />
     <ClInclude Include="include\qnet\netdefs.h" />
     <ClInclude Include="include\qnet\network.h" />
     <ClInclude Include="include\qnet\qjson.h" />
@@ -143,6 +144,7 @@
   <ItemGroup>
     <ClCompile Include="src\endpoint.c" />
     <ClCompile Include="src\https_client.c" />
+    <ClCompile Include="src\https_server.c" />
     <ClCompile Include="src\network.c" />
     <ClCompile Include="src\qjson.c" />
     <ClCompile Include="src\qnet.c" />

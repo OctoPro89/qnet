@@ -51,6 +51,9 @@
     <ClInclude Include="include\qnet\qjson.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\qnet\http_server.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\network.c">
@@ -75,6 +78,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\qjson.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\https_server.c">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

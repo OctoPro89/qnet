@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\json_deserialize.c">
+    <ClCompile Include="src\https_server.c">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
